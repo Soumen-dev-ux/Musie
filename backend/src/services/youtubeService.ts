@@ -116,6 +116,7 @@ class YouTubeService {
   private resolvedCookiesFile: string | null = null;
   private resolvedCookieHeader = '';
   private ytDlpVersion: string | null = null;
+  private ytDlpError: string | null = null;
 
   constructor() {
     this.initCookies();
@@ -124,15 +125,19 @@ class YouTubeService {
     this.getInnertube().catch(() => {});
   }
 
-  private probeYtDlp(): void {
-    execFile(env.ytDlpPath, ['--version'], { timeout: 3000 }, (err, stdout) => {
+  private probeYtDlp(attempt = 1): void {
+    execFile(env.ytDlpPath, ['--version'], { timeout: 15000 }, (err, stdout, stderr) => {
       if (!err && stdout) {
         this.ytDlpVersion = stdout.trim();
+        this.ytDlpError = null;
         console.log(`[YouTube] yt-dlp detected (v${this.ytDlpVersion})`);
       } else {
-        console.warn(
-          `[YouTube] yt-dlp not found at "${env.ytDlpPath}". On Render, deploy using Docker runtime (backend/Dockerfile).`,
-        );
+        const detail = err ? `${err.message}${stderr ? ` (${stderr.trim()})` : ''}` : 'empty output';
+        this.ytDlpError = detail;
+        console.warn(`[YouTube] yt-dlp probe attempt ${attempt} failed: ${detail}`);
+        if (attempt < 2) {
+          setTimeout(() => this.probeYtDlp(attempt + 1), 5000);
+        }
       }
     });
   }
@@ -170,6 +175,10 @@ class YouTubeService {
 
   public getYtDlpVersion(): string | null {
     return this.ytDlpVersion;
+  }
+
+  public getYtDlpError(): string | null {
+    return this.ytDlpError;
   }
 
   private setBoundedCache<K, V>(map: Map<K, V>, key: K, value: V, maxSize: number): void {

@@ -38,6 +38,7 @@ app.get('/health', (_req, res) => {
     version: '1.1.0',
     ytDlpAvailable: youtubeService.hasYtDlp(),
     ytDlpVersion: youtubeService.getYtDlpVersion(),
+    ytDlpError: youtubeService.getYtDlpError(),
     cookiesLoaded: youtubeService.hasCookies(),
     features: ['stream-resolve', 'piped-fallback', 'adguard'],
     timestamp: new Date().toISOString(),
