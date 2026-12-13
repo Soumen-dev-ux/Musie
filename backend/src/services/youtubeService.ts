@@ -41,7 +41,6 @@ const INNERTUBE_CLIENTS: Array<{
 }> = [
   { client: 'IOS', userAgent: IOS_CLIENT_UA },
   { client: 'ANDROID', userAgent: ANDROID_CLIENT_UA },
-  { client: 'TV_EMBEDDED', userAgent: DEFAULT_WEB_UA },
   { client: 'TV', userAgent: 'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version' },
   { client: 'MWEB', userAgent: DEFAULT_WEB_UA },
   { client: 'WEB', userAgent: DEFAULT_WEB_UA },
@@ -81,8 +80,15 @@ function cleanArtistName(channelTitle: string): string {
 
 function normalizeCookiesInput(raw: string): string {
   // Handle single-line escaped newlines if pasted into a single-line env var input
-  const unescaped = raw.includes('\\n') && !raw.includes('\n') ? raw.replace(/\\n/g, '\n') : raw;
-  return unescaped.trim();
+  let unescaped = raw.includes('\\n') && !raw.includes('\n') ? raw.replace(/\\n/g, '\n') : raw;
+  unescaped = unescaped.replace(/\r\n/g, '\n').trim();
+  if (
+    (unescaped.startsWith('"') && unescaped.endsWith('"')) ||
+    (unescaped.startsWith("'") && unescaped.endsWith("'"))
+  ) {
+    unescaped = unescaped.slice(1, -1).trim();
+  }
+  return unescaped;
 }
 
 function parseNetscapeCookiesToHeader(raw: string): string {
@@ -109,27 +115,45 @@ class YouTubeService {
   private innertubePromise: Promise<Innertube> | null = null;
   private resolvedCookiesFile: string | null = null;
   private resolvedCookieHeader = '';
+  private ytDlpVersion: string | null = null;
 
   constructor() {
     this.initCookies();
+    this.probeYtDlp();
     // Pre-warm Innertube player session in background so first stream resolution is fast
     this.getInnertube().catch(() => {});
   }
 
+  private probeYtDlp(): void {
+    execFile(env.ytDlpPath, ['--version'], { timeout: 3000 }, (err, stdout) => {
+      if (!err && stdout) {
+        this.ytDlpVersion = stdout.trim();
+        console.log(`[YouTube] yt-dlp detected (v${this.ytDlpVersion})`);
+      } else {
+        console.warn(
+          `[YouTube] yt-dlp not found at "${env.ytDlpPath}". On Render, deploy using Docker runtime (backend/Dockerfile).`,
+        );
+      }
+    });
+  }
+
   private initCookies(): void {
     try {
+      const tmpCookiePath = path.join(os.tmpdir(), 'musie-yt-cookies.txt');
       if (env.ytCookiesContent.trim()) {
         const normalized = normalizeCookiesInput(env.ytCookiesContent);
-        const tmpCookiePath = path.join(os.tmpdir(), 'musie-yt-cookies.txt');
         fs.writeFileSync(tmpCookiePath, normalized + '\n', 'utf-8');
         this.resolvedCookiesFile = tmpCookiePath;
         this.resolvedCookieHeader = parseNetscapeCookiesToHeader(normalized);
         return;
       }
       if (env.ytCookiesFile && fs.existsSync(env.ytCookiesFile)) {
-        this.resolvedCookiesFile = env.ytCookiesFile;
         const raw = fs.readFileSync(env.ytCookiesFile, 'utf-8');
-        this.resolvedCookieHeader = parseNetscapeCookiesToHeader(raw);
+        const normalized = normalizeCookiesInput(raw);
+        // Copy to writable temp path because Render Secret Files (/etc/secrets/*) are read-only
+        fs.writeFileSync(tmpCookiePath, normalized + '\n', 'utf-8');
+        this.resolvedCookiesFile = tmpCookiePath;
+        this.resolvedCookieHeader = parseNetscapeCookiesToHeader(normalized);
       }
     } catch (err) {
       console.warn('[YouTube] Failed to initialize cookies:', err);
@@ -138,6 +162,14 @@ class YouTubeService {
 
   public hasCookies(): boolean {
     return Boolean(this.resolvedCookieHeader || this.resolvedCookiesFile);
+  }
+
+  public hasYtDlp(): boolean {
+    return Boolean(this.ytDlpVersion);
+  }
+
+  public getYtDlpVersion(): string | null {
+    return this.ytDlpVersion;
   }
 
   private setBoundedCache<K, V>(map: Map<K, V>, key: K, value: V, maxSize: number): void {
@@ -489,7 +521,9 @@ class YouTubeService {
       if (aggErr instanceof AggregateError) {
         for (const err of aggErr.errors) {
           const msg = err instanceof Error ? err.message : String(err);
-          if (!msg.includes('ENOENT')) {
+          if (msg.includes('ENOENT')) {
+            errors.push('yt-dlp: binary not installed (deploy Render with Docker runtime)');
+          } else {
             errors.push(msg);
           }
         }
@@ -534,6 +568,9 @@ class YouTubeService {
 
   private async resolveWithYtDlp(videoId: string): Promise<CachedStream> {
     const target = `https://www.youtube.com/watch?v=${videoId}`;
+    const playerClients = this.resolvedCookiesFile
+      ? 'tv,web_safari,mweb,web'
+      : 'android_vr,web_safari,mweb,tv';
     const args = [
       '-f',
       'bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio',
@@ -541,7 +578,7 @@ class YouTubeService {
       '--no-playlist',
       '--no-warnings',
       '--extractor-args',
-      'youtube:player_client=web_embedded,mweb,android_vr,tv',
+      `youtube:player_client=${playerClients}`,
     ];
 
     if (this.resolvedCookiesFile) {
@@ -554,7 +591,7 @@ class YouTubeService {
     args.push(target);
 
     const { stdout } = await execFileAsync(env.ytDlpPath, args, {
-      timeout: 14000,
+      timeout: 18000,
       maxBuffer: 1024 * 1024 * 4,
     });
 

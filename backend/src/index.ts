@@ -36,6 +36,8 @@ app.get('/health', (_req, res) => {
     ok: true,
     service: 'musie-backend',
     version: '1.1.0',
+    ytDlpAvailable: youtubeService.hasYtDlp(),
+    ytDlpVersion: youtubeService.getYtDlpVersion(),
     cookiesLoaded: youtubeService.hasCookies(),
     features: ['stream-resolve', 'piped-fallback', 'adguard'],
     timestamp: new Date().toISOString(),

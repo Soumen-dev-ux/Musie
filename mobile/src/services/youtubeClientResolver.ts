@@ -36,46 +36,24 @@ const CLIENT_PROFILES: InnerTubeClientProfile[] = [
     name: 'ANDROID',
     endpoint: 'https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false',
     clientId: '3',
-    clientVersion: '19.35.36',
+    clientVersion: '20.10.38',
     userAgent:
-      'com.google.android.youtube/19.35.36(Linux; U; Android 13; en_US; SM-S908E Build/TP1A.220624.014) gzip',
+      'com.google.android.youtube/20.10.38(Linux; U; Android 14; en_US; SM-S908E Build/UP1A.231005.007) gzip',
     extraHeaders: {
       'X-GOOG-API-FORMAT-VERSION': '2',
     },
     client: {
       clientName: 'ANDROID',
-      clientVersion: '19.35.36',
+      clientVersion: '20.10.38',
       deviceMake: 'Samsung',
       deviceModel: 'SM-S908E',
       osName: 'Android',
-      osVersion: '13',
-      androidSdkVersion: 33,
+      osVersion: '14',
+      androidSdkVersion: 34,
       platform: 'MOBILE',
       clientFormFactor: 'SMALL_FORM_FACTOR',
       hl: 'en',
       gl: 'US',
-    },
-  },
-  {
-    name: 'TV_EMBEDDED',
-    endpoint: 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
-    clientId: '85',
-    clientVersion: '2.0',
-    userAgent:
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-    extraHeaders: {
-      Origin: 'https://www.youtube.com',
-      Referer: 'https://www.youtube.com/',
-    },
-    client: {
-      clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
-      clientVersion: '2.0',
-      clientScreen: 'EMBED',
-      hl: 'en',
-      gl: 'US',
-    },
-    thirdParty: {
-      embedUrl: 'https://www.youtube.com/',
     },
   },
   {
@@ -104,12 +82,12 @@ const CLIENT_PROFILES: InnerTubeClientProfile[] = [
     name: 'ANDROID_VR',
     endpoint: 'https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false',
     clientId: '28',
-    clientVersion: '1.60.19',
+    clientVersion: '1.61.48',
     userAgent:
-      'com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+      'com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
     client: {
       clientName: 'ANDROID_VR',
-      clientVersion: '1.60.19',
+      clientVersion: '1.61.48',
       deviceMake: 'Oculus',
       deviceModel: 'Quest 3',
       osName: 'Android',
